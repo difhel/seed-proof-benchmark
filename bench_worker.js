@@ -1,6 +1,7 @@
 // Makes proofs in a worker, so that the page stays responsive.
 import createModule from "./seed_link.mjs";
 
+const KINDS = ["ton", "solana", "evm"];
 const round = (x) => Math.round(x);
 
 async function loadCircuits(kind) {
@@ -18,7 +19,7 @@ function timed(f) {
 async function run(kind, rounds) {
   const start = performance.now();
   const module = await createModule({ circuits: await loadCircuits(kind) });
-  module._sl_load(Number(kind === "evm"));
+  module._sl_load(KINDS.indexOf(kind));
   module.circuits = undefined;
   const out = { load: round(performance.now() - start), prove: [], verify: [], ok: true };
   for (let i = 0; i < rounds; i++) {
@@ -44,12 +45,9 @@ async function run(kind, rounds) {
 
 onmessage = async ({ data }) => {
   try {
-    postMessage({
-      result: {
-        seed: await run("seed", data.rounds),
-        evm: await run("evm", data.rounds),
-      },
-    });
+    const result = {};
+    for (const kind of KINDS) result[kind] = await run(kind, data.rounds);
+    postMessage({ result });
   } catch (error) {
     postMessage({ result: { error: String(error?.stack ?? error) } });
   }
