@@ -24,11 +24,15 @@ async function run(kind, rounds) {
   for (let i = 0; i < rounds; i++) {
     module._sl_derive(0);
     const [prove, proved] = timed(() => module._sl_prove(0));
-    const [verify, verified] = timed(() => module._sl_verify());
     out.prove.push(prove);
-    out.verify.push(verify);
-    out.ok &&= Boolean(proved && verified);
-    postMessage({ progress: `${kind} ${i + 1}`, prove, verify, heapMb: round(module._sl_heap_mb()) });
+    // Only a server verifies, so once is enough here.
+    if (i === 0) {
+      const [verify, verified] = timed(() => module._sl_verify());
+      out.verify.push(verify);
+      out.ok &&= Boolean(verified);
+    }
+    out.ok &&= Boolean(proved);
+    postMessage({ progress: `${kind} ${i + 1}`, prove, heapMb: round(module._sl_heap_mb()) });
   }
   // With fixed randomness, to compare with the native build.
   module._sl_derive(0);

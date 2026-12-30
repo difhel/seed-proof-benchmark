@@ -7,7 +7,7 @@
   button { font: inherit; padding: .5rem 1rem }
   pre { white-space: pre-wrap }
 </style>
-<h1>Seed proof benchmark</h1>
+<h3>Seed proof benchmark</h3>
 <button id="run">Run</button>
 <pre id="out"></pre>
 <script type="module">
@@ -44,7 +44,12 @@
       if (!data.result) return;
       clearInterval(timer);
       const result = { ...data.result, jsLoopMs, pageGapMs: Math.round(gap), agent: navigator.userAgent };
-      out.textContent = JSON.stringify(result, null, 2);
+      // One line per field, so that everything fits on a phone.
+      const lines = (x, indent = "") => Object.entries(x).map(([key, value]) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? `${key}\n${lines(value, "  ")}`
+          : `${indent}${key}: ${Array.isArray(value) ? value.join(" / ") : value}`).join("\n");
+      out.textContent = lines(result);
       worker.terminate();
       report(result);
     };
