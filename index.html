@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Seed proof benchmark</title>
+<style>
+  body { font: 16px/1.5 system-ui; margin: 2rem; max-width: 40rem }
+  button { font: inherit; padding: .5rem 1rem }
+  pre { white-space: pre-wrap }
+</style>
+<h1>Seed proof benchmark</h1>
+<button id="run">Run</button>
+<pre id="out"></pre>
+<script type="module">
+  const out = document.getElementById("out");
+  const params = new URLSearchParams(location.search);
+  const report = (x) => {
+    if (params.has("report")) fetch("./report", { method: "POST", body: JSON.stringify(x) });
+  };
+  // A few ms if the browser compiles code, hundreds if it interprets it.
+  const loopMs = () => {
+    const loop = (n) => { let x = 0; do { x = (Math.imul(x, 1664525) + n) | 0; } while (--n); return x; };
+    loop(1e6);
+    const begin = performance.now();
+    loop(2e7);
+    return Math.round(performance.now() - begin);
+  };
+  const start = () => {
+    out.textContent = "Working...";
+    const jsLoopMs = loopMs();
+    // The longest gap between two ticks shows whether the page freezes.
+    let last = performance.now(), gap = 0;
+    const timer = setInterval(() => {
+      gap = Math.max(gap, performance.now() - last);
+      last = performance.now();
+    }, 10);
+    const worker = new Worker("./bench_worker.js", { type: "module" });
+    worker.onerror = (e) => { out.textContent = `Error: ${e.message}`; };
+    worker.onmessage = ({ data }) => {
+      // If the system kills the page, the last report shows where.
+      if (data.progress) {
+        out.textContent = `Working... ${data.progress}`;
+        report(data);
+      }
+      if (!data.result) return;
+      clearInterval(timer);
+      const result = { ...data.result, jsLoopMs, pageGapMs: Math.round(gap), agent: navigator.userAgent };
+      out.textContent = JSON.stringify(result, null, 2);
+      worker.terminate();
+      report(result);
+    };
+    worker.postMessage({ rounds: Number(params.get("rounds") ?? 5) });
+  };
+  document.getElementById("run").onclick = start;
+  if (params.has("auto")) start();
+</script>
